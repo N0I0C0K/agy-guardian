@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            archive: tar.gz
+            bin_name: agy-guardian
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            archive: tar.gz
+            bin_name: agy-guardian
+          - target: aarch64-apple-darwin
+            os: macos-14
+            archive: tar.gz
+            bin_name: agy-guardian
+          - target: x86_64-apple-darwin
+            os: macos-14
+            archive: tar.gz
+            bin_name: agy-guardian
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+            bin_name: agy-guardian.exe
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Package archive
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PKG_DIR="dist/agy-guardian-${TAG}-${{ matrix.target }}"
+          mkdir -p "${PKG_DIR}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "${PKG_DIR}/"
+          cp LICENSE README.md config.example.toml "${PKG_DIR}/"
+          mkdir -p artifacts
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            (cd dist && 7z a "../artifacts/agy-guardian-${TAG}-${{ matrix.target }}.zip" "agy-guardian-${TAG}-${{ matrix.target }}")
+          else
+            tar -C dist -czf "artifacts/agy-guardian-${TAG}-${{ matrix.target }}.tar.gz" "agy-guardian-${TAG}-${{ matrix.target }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: artifacts/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

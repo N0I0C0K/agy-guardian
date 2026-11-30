@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agy-guardian",
+  "displayName": "AGY Guardian",
+  "version": "0.3.0",
+  "description": "Codex-style PreToolUse approval guardian: millisecond passthrough for sandboxed actions and multi-provider LLM risk review for unsandboxed or external calls.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Configure AGY Guardian provider and model",
+    "Test how AGY Guardian evaluates a command",
+    "Review recent AGY Guardian audit logs and tune policy"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "permissions",
+    "auto-approve",
+    "guardian",
+    "hooks"
+  ]
+}

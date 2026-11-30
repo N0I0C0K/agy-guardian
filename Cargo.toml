@@ -1,0 +1,24 @@
+[package]
+name = "agy-guardian"
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/N0I0C0K/agy-guardian"
+description = "Codex-style PreToolUse approval guardian plugin for Antigravity, powered by rig-core/rig-agent"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+regex = "1"
+rig-agent = "0.47.1"
+rig-core = { version = "0.47.1", default-features = false, features = ["reqwest", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "time", "macros"] }
+toml = "0.8"
+
+[profile.release]
+lto = "thin"
+strip = true
+opt-level = "s"
+codegen-units = 1

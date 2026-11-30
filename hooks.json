@@ -1,0 +1,16 @@
+{
+  "agy-guardian": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/run.sh",
+            "timeout": 25
+          }
+        ]
+      }
+    ]
+  }
+}

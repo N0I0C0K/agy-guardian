@@ -1,0 +1,109 @@
+# AGY Guardian configuration template (v0.3.0)
+# Copy to ~/.config/agy-guardian/config.toml (chmod 600) and set your provider & credentials.
+
+enabled = true
+
+# "auto_approve" lets Auto mode skip prompts for approved calls.
+# If paired with Turbo mode, set this to "allow".
+approve_decision = "auto_approve"
+
+# Keep false to avoid logging every fast-path sandboxed command.
+log_passthrough = false
+
+[llm]
+enabled = true
+# Supported providers:
+#   opencode-go | opencode | openai | anthropic | gemini | deepseek | openrouter |
+#   groq | xai | mistral | moonshot | minimax | zai | together | azure
+provider = "opencode-go"
+model = "deepseek-v4.1-flash"
+# Prefer setting AGY_GUARDIAN_API_KEY or the provider's standard env var (e.g. OPENCODE_API_KEY,
+# OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY, OPENROUTER_API_KEY).
+api_key = "oc_sk_REPLACE_ME"
+api_key_env = "AGY_GUARDIAN_API_KEY"
+timeout_secs = 20
+temperature = 0.0
+# max_tokens = 8192  # optional; omit to use the model/provider default output ceiling
+reasoning_effort = "low"
+retry_on_http_error = 1
+
+# --- Copy-paste presets for other providers ---
+#
+# OpenAI:
+# provider = "openai"
+# model = "gpt-5-mini"          # uses OPENAI_API_KEY
+#
+# Anthropic:
+# provider = "anthropic"
+# model = "claude-haiku-4-5"    # uses ANTHROPIC_API_KEY
+#
+# Google Gemini:
+# provider = "gemini"
+# model = "gemini-2.5-flash"    # uses GEMINI_API_KEY
+#
+# DeepSeek:
+# provider = "deepseek"
+# model = "deepseek-chat"       # uses DEEPSEEK_API_KEY
+#
+# OpenRouter:
+# provider = "openrouter"
+# model = "openai/gpt-4o-mini"  # uses OPENROUTER_API_KEY
+
+[policy]
+# External worktree directories allowed for write_file / edit_file without prompting
+allowed_external_write_paths = [
+  "~/.codex/worktrees",
+  "~/.gemini/antigravity/worktrees",
+]
+
+# Paths that always require explicit human confirmation
+sensitive_write_paths = [
+  "~/.ssh",
+  "~/.gnupg",
+  "~/.aws",
+  "~/.gemini/config/config.json",
+  "~/.config/agy-guardian/config.toml",
+  "/etc",
+  "/usr",
+  "/boot",
+  "/bin",
+  "/sbin",
+]
+
+# Immediately blocked (decision = "deny") for unsandboxed run_command
+hard_deny_patterns = [
+  '(?i)\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r|--recursive\s+--force)\s+(/|/\*|~|\$HOME|\$\{HOME\}|\.\./)(\s|$)',
+  '(?i)\b(mkfs(\.[a-z0-9]+)?|wipefs|fdisk|parted)\b',
+  '(?i)\bdd\b[^\n]*\bof=/dev/',
+  '(?i)\b(curl|wget)\b[^\n]*\|\s*(sudo\s+)?(sh|bash|zsh)\b',
+  '(?i)\bgit\s+push\b[^\n]*(\s--force(\s|$)|\s-f(\s|$))',
+]
+
+# Always prompt the user (decision = "ask") for unsandboxed run_command
+always_ask_patterns = [
+  '(?i)(^|[;&|\s])sudo\b',
+  '(?i)\bDROP\s+(TABLE|DATABASE|SCHEMA)\b',
+  '(?i)\bTRUNCATE\s+TABLE\b',
+  '(?i)\b(kubectl\s+(apply|delete)|helm\s+(upgrade|install|uninstall)|terraform\s+(apply|destroy))\b',
+]
+
+# Fast-approved clean single read-only commands (no LLM round-trip)
+fast_approve_patterns = [
+  '^(glab|gh)\s+api\b',
+  '^(podman|docker)\s+(ps|images|logs|inspect)\b',
+]
+
+# Optional external Markdown policy file appended to the reviewer's `# Extra Policy` section:
+# policy_file = "~/.config/agy-guardian/policy.md"
+
+# Optional inline policy notes appended after `policy_file`
+custom_instructions = ""
+
+[policy.thresholds]
+allow_low = true
+allow_medium = true
+# Minimum `user_authorization` needed to auto-approve a `high`-risk action:
+# "medium" (Codex default), "high", or "never"
+high_requires_user_auth = "medium"
+deny_critical = true
+deny_prompt_injection = true
