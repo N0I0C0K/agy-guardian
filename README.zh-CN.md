@@ -36,23 +36,25 @@
 
 ## 安装
 
-### 方式一：本地克隆并安装完整插件
+### 方式一（推荐）：通过 Antigravity 官方方式安装
+
+```bash
+agy plugin install https://github.com/N0I0C0K/agy-guardian
+```
+
+无需本机安装 Rust 工具链。首次触发时，`./scripts/run.sh` 会按顺序查找插件内自带的 `bin/agy-guardian`、`$PLUGIN_DATA/bin/` 缓存或 `PATH`，若均不存在则自动从 `N0I0C0K/agy-guardian` 的 GitHub Releases 下载对应平台的预编译二进制，校验 SHA256 后缓存到 `$PLUGIN_DATA/bin/`（也可通过 `AGY_GUARDIAN_REPO` 覆盖仓库）。
+
+### 方式二：从源码本地编译安装（开发 / 离线环境）
 
 ```bash
 git clone https://github.com/N0I0C0K/agy-guardian.git
 cd agy-guardian
 ./install.sh
+# 若在无网络环境使用本地 cargo 缓存编译：
+# ./install.sh --offline
 ```
 
-脚本会离线/编译 release 二进制，并将完整插件目录安装到 `~/.gemini/config/plugins/agy-guardian/`。
-
-### 方式二：通过 `agy` CLI 安装
-
-```bash
-agy plugin install https://github.com/N0I0C0K/agy-guardian
-# 或本地目录：
-agy plugin install ./agy-guardian
-```
+该脚本会编译 release 二进制并将完整插件目录复制到 `~/.gemini/config/plugins/agy-guardian/`。
 
 ---
 

@@ -36,25 +36,29 @@ All thresholds are configurable in `[policy.thresholds]`. On any network timeout
 
 ## Installation
 
-### Option 1: Install as an Antigravity Plugin (from local clone)
+### Option 1 (Recommended): Official Antigravity Plugin install
+
+```bash
+agy plugin install https://github.com/N0I0C0K/agy-guardian
+```
+
+No local Rust toolchain is needed. On first run, `./scripts/run.sh` automatically checks:
+1. a bundled `bin/agy-guardian`,
+2. a cached binary in `$PLUGIN_DATA/bin/`,
+3. `agy-guardian` on `PATH`, or
+4. downloads the matching prebuilt release archive from `N0I0C0K/agy-guardian` on GitHub Releases, verifies its SHA256 checksum, and caches it into `$PLUGIN_DATA/bin/` (overridable via `AGY_GUARDIAN_REPO`).
+
+### Option 2: Build from source (for local development / offline builds)
 
 ```bash
 git clone https://github.com/N0I0C0K/agy-guardian.git
 cd agy-guardian
 ./install.sh
+# or for offline environments with cached crates:
+# ./install.sh --offline
 ```
 
-This compiles the release binary and installs the complete plugin bundle into `~/.gemini/config/plugins/agy-guardian/`.
-
-### Option 2: Install via `agy` CLI
-
-```bash
-agy plugin install https://github.com/N0I0C0K/agy-guardian
-# or from a local checkout:
-agy plugin install ./agy-guardian
-```
-
-> Note: `./scripts/run.sh` automatically uses a bundled `bin/agy-guardian`, a versioned cache in `$PLUGIN_DATA/bin/`, `agy-guardian` on `PATH`, or falls back to downloading a prebuilt release binary from `N0I0C0K/agy-guardian` (overridable via `AGY_GUARDIAN_REPO`).
+This compiles the release binary and copies the plugin bundle into `~/.gemini/config/plugins/agy-guardian/`.
 
 ---
 

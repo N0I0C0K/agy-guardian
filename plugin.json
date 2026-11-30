@@ -4,6 +4,12 @@
   "displayName": "AGY Guardian",
   "version": "0.3.0",
   "description": "Codex-style PreToolUse approval guardian: millisecond passthrough for sandboxed actions and multi-provider LLM risk review for unsandboxed or external calls.",
+  "author": {
+    "name": "N0I0C0K",
+    "url": "https://github.com/N0I0C0K"
+  },
+  "homepage": "https://github.com/N0I0C0K/agy-guardian",
+  "repository": "https://github.com/N0I0C0K/agy-guardian",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Configure AGY Guardian provider and model",

@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_DIR="${HOME}/.gemini/config/plugins/agy-guardian"
 
 cd "${SCRIPT_DIR}"
-cargo build --release --offline
+cargo build --release "$@"
 chmod 0755 "${SCRIPT_DIR}/scripts/run.sh"
 
 mkdir -p "${PLUGIN_DIR}/bin" "${PLUGIN_DIR}/assets" "${PLUGIN_DIR}/scripts" "${PLUGIN_DIR}/skills/agy-guardian"
