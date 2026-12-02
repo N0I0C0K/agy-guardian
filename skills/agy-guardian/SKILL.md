@@ -45,13 +45,20 @@ After updating `config.toml`, verify with:
 ../../scripts/run.sh doctor --probe
 ```
 
-## 3. Simulate & Tune Policy
+## 3. Modes (`auto` vs `turbo`) & Policy Tuning
+
+Set top-level `mode` in `~/.config/agy-guardian/config.toml` to match the user's Antigravity permission preset:
+- `mode = "auto"` (default): pairs with Antigravity **Auto** mode (terminal sandbox stays on; `!BypassSandbox` passes through in ~1–2 ms; defaults to `approve_decision = "auto_approve"`, `ask_decision = "ask"`).
+- `mode = "turbo"`: pairs with Antigravity **Turbo** mode (evaluates **every** `run_command` instead of passing `!BypassSandbox` through, splits plain `&&`/`|`/`bash -lc` chains with flag-injection guards to fast-approve strict local read-only commands when `policy.turbo_readonly_fast_approve = true`, and defaults to `approve_decision = "allow"`, `ask_decision = "force_ask"` so risky actions still prompt).
+  - Note: If an older config has `approve_decision = "auto_approve"` set explicitly, remove or comment out `approve_decision` when switching to `mode = "turbo"`.
+- **Structured prefix rules** (`[policy]`): `allow_prefixes`, `ask_prefixes`, and `deny_prefixes` accept token arrays (e.g. `[["cargo", "test"], ["gh", "pr", "view"]]`) evaluated per subcommand using most-restrictive aggregation.
 
 Test any command or file write directly before relying on it in live sessions:
 
 ```sh
 ../../scripts/run.sh test --cmd "git push origin feat/my-change" --intent "Push my feature branch"
 ../../scripts/run.sh test --cmd "ssh user@dev-host 'git status'" --intent "Check dev branch"
+../../scripts/run.sh test --mode turbo --sandbox --cmd "git status"
 ```
 
 To customize rules without recompiling:

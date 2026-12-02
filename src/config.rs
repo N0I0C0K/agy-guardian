@@ -8,9 +8,14 @@ use std::path::{Path, PathBuf};
 #[serde(default)]
 pub struct Config {
     pub enabled: bool,
-    /// Decision returned when agy-guardian approves an action (`"auto_approve"` for Auto mode,
-    /// or `"allow"` when paired with Turbo).
-    pub approve_decision: String,
+    /// Integration mode with Antigravity:
+    /// - `"auto"` (default): pairs with Antigravity Auto mode (sandbox stays enabled; fast-paths `!BypassSandbox`).
+    /// - `"turbo"`: pairs with Antigravity Turbo mode (reviews all `run_command` calls and defaults to `allow` / `force_ask`).
+    pub mode: String,
+    /// Optional override for approved actions (`"auto_approve"` in `"auto"` mode, `"allow"` in `"turbo"` mode).
+    pub approve_decision: Option<String>,
+    /// Optional override for user-prompted actions (`"ask"` in `"auto"` mode, `"force_ask"` in `"turbo"` mode).
+    pub ask_decision: Option<String>,
     /// Whether to also record fast-path passthrough calls in `audit.jsonl`.
     pub log_passthrough: bool,
     /// Optional explicit path for JSONL audit logs.
@@ -23,11 +28,59 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             enabled: true,
-            approve_decision: "auto_approve".to_string(),
+            mode: "auto".to_string(),
+            approve_decision: None,
+            ask_decision: None,
             log_passthrough: false,
             audit_log_path: None,
             llm: LlmConfig::default(),
             policy: PolicyConfig::default(),
+        }
+    }
+}
+
+impl Config {
+    pub fn is_turbo_mode(&self) -> bool {
+        self.mode.trim().eq_ignore_ascii_case("turbo")
+    }
+
+    pub fn effective_mode(&self) -> &'static str {
+        if self.is_turbo_mode() {
+            "turbo"
+        } else {
+            "auto"
+        }
+    }
+
+    pub fn effective_approve_decision(&self) -> &str {
+        if let Some(custom) = self
+            .approve_decision
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return custom;
+        }
+        if self.is_turbo_mode() {
+            "allow"
+        } else {
+            "auto_approve"
+        }
+    }
+
+    pub fn effective_ask_decision(&self) -> &str {
+        if let Some(custom) = self
+            .ask_decision
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return custom;
+        }
+        if self.is_turbo_mode() {
+            "force_ask"
+        } else {
+            "ask"
         }
     }
 }
@@ -162,6 +215,14 @@ pub struct PolicyConfig {
     pub hard_deny_patterns: Vec<String>,
     pub always_ask_patterns: Vec<String>,
     pub fast_approve_patterns: Vec<String>,
+    /// Fast-approve strict local read-only commands (e.g. `ls`, `cat`, `rg`, `git status`) in `mode = "turbo"`.
+    pub turbo_readonly_fast_approve: bool,
+    /// Structured Codex-style command prefix allowlist (`[["cargo", "check"], ["gh", "pr", "view"]]`).
+    pub allow_prefixes: Vec<Vec<String>>,
+    /// Structured command prefix rules that always force confirmation.
+    pub ask_prefixes: Vec<Vec<String>>,
+    /// Structured command prefix rules that immediately deny execution.
+    pub deny_prefixes: Vec<Vec<String>>,
     pub thresholds: ThresholdsConfig,
     /// Optional path to an external Markdown policy file (e.g. `~/.config/agy-guardian/policy.md`).
     pub policy_file: Option<String>,
@@ -205,6 +266,10 @@ impl Default for PolicyConfig {
                 r"^(glab|gh)\s+api\b".to_string(),
                 r"^(podman|docker)\s+(ps|images|logs|inspect)\b".to_string(),
             ],
+            turbo_readonly_fast_approve: true,
+            allow_prefixes: Vec::new(),
+            ask_prefixes: Vec::new(),
+            deny_prefixes: Vec::new(),
             thresholds: ThresholdsConfig::default(),
             policy_file: None,
             custom_instructions: String::new(),
@@ -337,5 +402,58 @@ model = "deepseek-v4.1-flash"
         let explicit: Config =
             toml::from_str("[llm]\nmax_tokens = 4096\n").expect("parse with explicit max_tokens");
         assert_eq!(explicit.llm.max_tokens, Some(4096));
+    }
+
+    #[test]
+    fn mode_controls_default_decisions_and_allows_overrides() {
+        let auto_cfg = Config::default();
+        assert!(!auto_cfg.is_turbo_mode());
+        assert_eq!(auto_cfg.effective_mode(), "auto");
+        assert_eq!(auto_cfg.effective_approve_decision(), "auto_approve");
+        assert_eq!(auto_cfg.effective_ask_decision(), "ask");
+        assert!(auto_cfg.policy.turbo_readonly_fast_approve);
+
+        let turbo_cfg: Config = toml::from_str("mode = \"turbo\"\n").expect("parse turbo config");
+        assert!(turbo_cfg.is_turbo_mode());
+        assert_eq!(turbo_cfg.effective_mode(), "turbo");
+        assert_eq!(turbo_cfg.effective_approve_decision(), "allow");
+        assert_eq!(turbo_cfg.effective_ask_decision(), "force_ask");
+
+        let custom_cfg: Config = toml::from_str(
+            "mode = \"turbo\"\napprove_decision = \"auto_approve\"\nask_decision = \"ask\"\n",
+        )
+        .expect("parse overridden config");
+        assert_eq!(custom_cfg.effective_approve_decision(), "auto_approve");
+        assert_eq!(custom_cfg.effective_ask_decision(), "ask");
+    }
+
+    #[test]
+    fn structured_prefix_rules_deserialize() {
+        let raw = r#"
+[policy]
+allow_prefixes = [["cargo", "check"], ["gh", "pr", "view"]]
+ask_prefixes = [["cargo", "publish"]]
+deny_prefixes = [["git", "reset", "--hard"]]
+"#;
+        let cfg: Config = toml::from_str(raw).expect("parse prefix rules");
+        assert_eq!(
+            cfg.policy.allow_prefixes,
+            vec![
+                vec!["cargo".to_string(), "check".to_string()],
+                vec!["gh".to_string(), "pr".to_string(), "view".to_string()],
+            ]
+        );
+        assert_eq!(
+            cfg.policy.ask_prefixes,
+            vec![vec!["cargo".to_string(), "publish".to_string()]]
+        );
+        assert_eq!(
+            cfg.policy.deny_prefixes,
+            vec![vec![
+                "git".to_string(),
+                "reset".to_string(),
+                "--hard".to_string()
+            ]]
+        );
     }
 }

@@ -3,6 +3,7 @@ mod config;
 mod hook;
 mod policy;
 mod reviewer;
+mod shell;
 
 use crate::config::Config;
 use crate::hook::{HookInput, HookOutput, ToolCall};
@@ -51,7 +52,7 @@ fn print_help() {
          USAGE:\n  \
            agy-guardian                          Hook mode (reads PreToolUse JSON from stdin)\n  \
            agy-guardian doctor [--probe]         Check config, permissions, and optionally probe LLM\n  \
-           agy-guardian test --cmd <CMD> [--intent <TEXT>] [--sandbox]\n  \
+           agy-guardian test --cmd <CMD> [--intent <TEXT>] [--sandbox] [--mode <auto|turbo>]\n  \
            agy-guardian test --write <PATH> [--intent <TEXT>]\n  \
            agy-guardian --version                Show version\n"
     );
@@ -85,7 +86,9 @@ fn run_hook() {
         }
         emit(&HookOutput::allow());
     } else {
-        audit::record(&input, &config, stage, &decision_str, &reason, latency_ms);
+        if stage != "turbo_readonly_fast_approve" || config.log_passthrough {
+            audit::record(&input, &config, stage, &decision_str, &reason, latency_ms);
+        }
         emit(&HookOutput::with_decision(decision_str, reason));
     }
 }
@@ -110,16 +113,14 @@ fn evaluate_with_llm(input: &HookInput, config: &Config) -> (&'static str, Strin
         PolicyDecision::Passthrough | PolicyDecision::NeedsLlm => {
             ("passthrough", "allow".to_string(), String::new())
         }
-        PolicyDecision::Approve { stage, reason } => {
-            let decision_str = config.approve_decision.trim();
-            let decision_str = if decision_str.is_empty() {
-                "auto_approve"
-            } else {
-                decision_str
-            };
-            (stage, decision_str.to_string(), reason)
+        PolicyDecision::Approve { stage, reason } => (
+            stage,
+            config.effective_approve_decision().to_string(),
+            reason,
+        ),
+        PolicyDecision::Ask { stage, reason } => {
+            (stage, config.effective_ask_decision().to_string(), reason)
         }
-        PolicyDecision::Ask { stage, reason } => (stage, "ask".to_string(), reason),
         PolicyDecision::Deny { stage, reason } => (stage, "deny".to_string(), reason),
     }
 }
@@ -146,7 +147,9 @@ fn run_doctor(do_probe: bool) -> i32 {
     };
 
     println!("Enabled: {}", config.enabled);
-    println!("Approve decision: {}", config.approve_decision);
+    println!("Mode: {}", config.effective_mode());
+    println!("Approve decision: {}", config.effective_approve_decision());
+    println!("Ask decision: {}", config.effective_ask_decision());
     println!("Provider: {}", config.llm.provider);
     println!("Model: {}", config.llm.model);
     if let Some(base) = config
@@ -246,6 +249,7 @@ fn run_test_cli(args: &[String]) -> i32 {
     let mut write_path: Option<String> = None;
     let mut intent = String::new();
     let mut bypass_sandbox = true;
+    let mut mode_override: Option<String> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -265,6 +269,10 @@ fn run_test_cli(args: &[String]) -> i32 {
             "--sandbox" => {
                 bypass_sandbox = false;
                 i += 1;
+            }
+            "--mode" if i + 1 < args.len() => {
+                mode_override = Some(args[i + 1].clone());
+                i += 2;
             }
             other => {
                 eprintln!("Unknown option for `test`: {other}");
@@ -294,13 +302,18 @@ fn run_test_cli(args: &[String]) -> i32 {
         return 2;
     };
 
-    let config = match config::load_config() {
+    let mut config = match config::load_config() {
         Ok(c) => c,
         Err(err) => {
             eprintln!("Config error: {err:#}");
             return 1;
         }
     };
+    if let Some(m) = mode_override {
+        config.mode = m;
+        config.approve_decision = None;
+        config.ask_decision = None;
+    }
 
     let cwd = env::current_dir()
         .map(|p| p.display().to_string())
@@ -338,5 +351,58 @@ fn emit(output: &HookOutput) {
         println!("{json}");
     } else {
         println!(r#"{{"decision":"allow"}}"#);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_input(cmd: &str, bypass_sandbox: bool) -> HookInput {
+        HookInput {
+            conversation_id: "conv-test".to_string(),
+            workspace_paths: vec!["/tmp/ws".to_string()],
+            transcript_path: String::new(),
+            artifact_directory_path: String::new(),
+            model_name: "gemini".to_string(),
+            last_user_input: "test".to_string(),
+            hook_event_name: "PreToolUse".to_string(),
+            cwd: "/tmp/ws".to_string(),
+            step_idx: Some(1),
+            tool_call: ToolCall {
+                id: "call-1".to_string(),
+                name: "run_command".to_string(),
+                args: json!({
+                    "CommandLine": cmd,
+                    "BypassSandbox": bypass_sandbox,
+                }),
+            },
+        }
+    }
+
+    #[test]
+    fn evaluate_with_llm_respects_auto_and_turbo_mode_decisions() {
+        let auto_cfg = Config::default();
+        assert_eq!(
+            evaluate_with_llm(&make_input("sudo apt update", true), &auto_cfg).1,
+            "ask"
+        );
+        let (stage_auto, dec_auto, _) =
+            evaluate_with_llm(&make_input("podman ps -a", true), &auto_cfg);
+        assert_eq!(stage_auto, "fast_approve");
+        assert_eq!(dec_auto, "auto_approve");
+
+        let turbo_cfg = Config {
+            mode: "turbo".to_string(),
+            ..Config::default()
+        };
+        let (stage_ask, dec_ask, _) =
+            evaluate_with_llm(&make_input("sudo apt update", false), &turbo_cfg);
+        assert_eq!(stage_ask, "always_ask");
+        assert_eq!(dec_ask, "force_ask");
+
+        let (stage_ro, dec_ro, _) = evaluate_with_llm(&make_input("git status", false), &turbo_cfg);
+        assert_eq!(stage_ro, "turbo_readonly_fast_approve");
+        assert_eq!(dec_ro, "allow");
     }
 }

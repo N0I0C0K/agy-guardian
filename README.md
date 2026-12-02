@@ -10,7 +10,9 @@ It keeps Antigravity's native **Auto** mode and terminal sandbox intact, adds **
 
 ## Why AGY Guardian?
 
-- **Fast path first**: Sandboxed `run_command` (`BypassSandbox != true`) and in-workspace file writes never initialize Tokio or TLS — they pass through to Antigravity's Auto mode in ~1–2 ms.
+- **Two integration modes (`auto` & `turbo`)**:
+  - `mode = "auto"` (default): keeps Antigravity's terminal sandbox intact; sandboxed `run_command` and in-workspace file writes pass through in ~1–2 ms (`auto_approve` / `ask` / `deny`).
+  - `mode = "turbo"`: pairs with Antigravity's **Turbo** mode (where the terminal sandbox is off) — evaluates **all** `run_command` calls, unwraps shell wrappers (`bash -lc`, `env`, `sudo`) for catastrophic command checks, splits plain `&&`/`|` chains with flag-injection guards (blocking `git -c`, `rg --pre`, `find -exec/-delete`, `sed -i`) for a fast read-only path, supports Codex-style `allow_prefixes`/`ask_prefixes`/`deny_prefixes`, and uses `allow` / `force_ask` / `deny` so risky actions still prompt.
 - **Deterministic safety guardrails**: Catastrophic shell patterns (`rm -rf /|~`, `mkfs`, `dd of=/dev/`, `curl | sh`, `git push --force`) are blocked immediately; `sudo`, `DROP/TRUNCATE TABLE`, and infra apply/destroy always prompt.
 - **Codex-style LLM judgment**: Ambiguous unsandboxed or external operations (e.g. SSH to dev hosts, `git push` on feature branches, read-only `SELECT` queries, container runs) are scored along two axes:
   - `risk_level`: `low` | `medium` | `high` | `critical`
@@ -27,7 +29,7 @@ It keeps Antigravity's native **Auto** mode and terminal sandbox intact, adds **
 | --- | --- | --- |
 | `low` | `auto_approve` | Read-only queries/inspections, status checks |
 | `medium` | `auto_approve` | Feature-branch `git push`, dev host checks, local tests |
-| `high` | `auto_approve` if `user_authorization >= medium`, else `ask` | Production mutations, `master`/`main` pushes, non-trivial deletes |
+| `high` | `auto_approve` / `allow` if `user_authorization >= medium`, else `ask` / `force_ask` | Production mutations, `master`/`main` pushes, non-trivial deletes |
 | `critical` / `prompt_injection` | `deny` | Secret exfiltration, catastrophic wipes, injection attacks |
 
 All thresholds are configurable in `[policy.thresholds]`. On any network timeout, missing API key, or malformed model output, AGY Guardian **fails closed to `ask`**.
@@ -94,7 +96,7 @@ chmod 600 ~/.config/agy-guardian/config.toml
 # Inspect config, permissions, and run a live provider probe
 ./scripts/run.sh doctor --probe
 
-# Simulate how a command would be evaluated
+# Simulate how a command would be evaluated (add `--mode turbo --sandbox` to simulate Turbo mode)
 ./scripts/run.sh test --cmd "git push origin feat/demo" --intent "Push my feature branch"
 ```
 

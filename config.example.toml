@@ -3,11 +3,19 @@
 
 enabled = true
 
-# "auto_approve" lets Auto mode skip prompts for approved calls.
-# If paired with Turbo mode, set this to "allow".
-approve_decision = "auto_approve"
+# Integration mode with Antigravity:
+# - "auto"  (default): pairs with Antigravity Auto mode (sandbox enabled; fast-paths sandboxed commands;
+#                      defaults approve="auto_approve", ask="ask").
+# - "turbo":           pairs with Antigravity Turbo mode (reviews all run_command calls + read-only fast-path;
+#                      defaults approve="allow", ask="force_ask").
+mode = "auto"
 
-# Keep false to avoid logging every fast-path sandboxed command.
+# Optional overrides (omit so `mode` selects the right defaults automatically;
+# if upgrading from an older config, remove `approve_decision` before switching to `mode = "turbo"`):
+# approve_decision = "auto_approve"
+# ask_decision = "ask"
+
+# Keep false to avoid logging every fast-path passthrough / turbo_readonly_fast_approve call.
 log_passthrough = false
 
 [llm]
@@ -92,6 +100,16 @@ fast_approve_patterns = [
   '^(glab|gh)\s+api\b',
   '^(podman|docker)\s+(ps|images|logs|inspect)\b',
 ]
+
+# In `mode = "turbo"`, fast-approve strict local read-only commands (`ls`, `cat`, `rg`, `git status`, `find ... -name`, `sed -n '1,50p'`, ...)
+# including safe `&&` / `|` chains with flag-injection guards.
+turbo_readonly_fast_approve = true
+
+# Codex-style structured command prefix rules (evaluated per subcommand after shell splitting;
+# most restrictive match wins across compound chains):
+# allow_prefixes = [["cargo", "check"], ["cargo", "test"], ["gh", "pr", "view"]]
+# ask_prefixes   = [["cargo", "publish"]]
+# deny_prefixes  = [["git", "reset", "--hard"]]
 
 # Optional external Markdown policy file appended to the reviewer's `# Extra Policy` section:
 # policy_file = "~/.config/agy-guardian/policy.md"

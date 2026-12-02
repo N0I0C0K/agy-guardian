@@ -10,7 +10,9 @@
 
 ## 核心特性
 
-- **零拖慢快路径**：沙箱内 `run_command` 与工作区内文件写入不启动 Tokio/TLS，~1–2 ms 直接透传给原生 Auto。
+- **双模式支持（`auto` / `turbo`）**：
+  - `mode = "auto"`（默认）：保留 Antigravity 沙箱，沙箱内 `run_command` 与工作区内文件写入 ~1–2 ms 透传，出沙箱再按规则与 LLM 审查（`auto_approve` / `ask` / `deny`）。
+  - `mode = "turbo"`：适配 Antigravity **Turbo** 模式（宿主关闭沙箱时不再透传跳过，而是审查全部 `run_command`；支持嵌套脱壳危险检测、对纯字面 `&&`/`|`/`bash -lc` 组合做 AST 级拆分与参数防注入检查（拦截 `git -c`、`rg --pre`、`find -exec/-delete`、`sed -i` 等）以毫秒级放行本地只读查询，支持类 Codex 的 `allow_prefixes`/`ask_prefixes`/`deny_prefixes` 结构化前缀规则，并用 `force_ask` / `deny` 强拦截危险操作）。
 - **静态规则兜底**：硬拒绝 `rm -rf /|~`、`mkfs`、`dd of=/dev/`、`curl | sh`、`git push --force`；`sudo`、`DROP/TRUNCATE TABLE`、`kubectl/helm/terraform apply|delete|destroy` 始终询问。
 - **Codex 风格双维度裁决**：
   - `risk_level`：`low` | `medium` | `high` | `critical`
@@ -27,7 +29,7 @@
 | --- | --- | --- |
 | `low` | `auto_approve` | 只读查询、状态检查等 |
 | `medium` | `auto_approve` | 开发分支 `git push`、测试机检查、本地测试等 |
-| `high` | 仅当 `user_authorization >= medium` 放行，否则 `ask` | 生产变更、推 `master`/`main`、非平凡删除等 |
+| `high` | 仅当 `user_authorization >= medium` 放行，否则 `ask`（Turbo 下为 `force_ask`） | 生产变更、推 `master`/`main`、非平凡删除等 |
 | `critical` / `prompt_injection` | `deny` | 凭据外泄、灾难性破坏、提示词注入 |
 
 所有阈值均可在 `[policy.thresholds]` 自定义；超时、缺 Key 或输出异常一律 **fail-closed 退回 `ask`**。
@@ -66,7 +68,7 @@ cd agy-guardian
 # 检查配置、文件权限并探活测试当前 Provider
 ./scripts/run.sh doctor --probe
 
-# 本地模拟测试某条命令会被如何裁决
+# 本地模拟测试某条命令会被如何裁决（可加 --mode turbo --sandbox 模拟 Turbo 模式）
 ./scripts/run.sh test --cmd "git push origin feat/demo" --intent "提交并推送开发分支"
 ```
 
