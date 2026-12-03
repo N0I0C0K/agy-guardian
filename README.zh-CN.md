@@ -19,7 +19,7 @@
   - `user_authorization`：`high` | `medium` | `low` | `unknown`（基于可信的用户历史输入）
   - `prompt_injection`：`true` | `false`
 - **多 Provider 开箱即用**：支持 `opencode-go`、`opencode`、`openai`、`anthropic`、`gemini`、`deepseek`、`openrouter`、`groq`、`xai`、`mistral`、`moonshot`、`minimax`、`zai`、`together`、`azure`。
-- **标准插件封装**：内置 `plugin.json`、`hooks.json`、`assets/logo.svg` 与 `/agy-guardian` 引导 Skill，装好插件后可直接在对话里完成配置与诊断。
+- **零上下文纯 Hook 插件**：仅包含 `plugin.json`、`hooks.json` 与 `assets/logo.svg`，不额外注入 Skill 占用对话上下文。
 
 ---
 
@@ -62,7 +62,7 @@ cd agy-guardian
 
 ## 配置与常用命令
 
-可直接在 Antigravity 对话中点击插件预设提示 **「Configure AGY Guardian provider and model」**（或输入 `/agy-guardian`），也可手动复制 [config.example.toml](./config.example.toml) 到 `~/.config/agy-guardian/config.toml`（`chmod 600`）：
+安装后，从 [config.example.toml](./config.example.toml) 复制生成 `~/.config/agy-guardian/config.toml`（并设为 `chmod 600`）：
 
 ```bash
 # 检查配置、文件权限并探活测试当前 Provider

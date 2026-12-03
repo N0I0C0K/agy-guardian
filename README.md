@@ -19,7 +19,7 @@ It keeps Antigravity's native **Auto** mode and terminal sandbox intact, adds **
   - `user_authorization`: `high` | `medium` | `low` | `unknown` (from trusted user transcript turns)
   - `prompt_injection`: `true` | `false`
 - **Multi-provider out of the box**: OpenCode Go/Zen, OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, Groq, xAI, Mistral, Moonshot, MiniMax, Z.ai, Together, and Azure.
-- **Plugin-native UX**: Ships with `plugin.json`, `hooks.json`, `assets/logo.svg`, and a built-in `/agy-guardian` skill so users configure and verify everything inside Antigravity chat.
+- **Zero-context hook plugin**: Ships with `plugin.json`, `hooks.json`, and `assets/logo.svg` only — no bundled skills injected into conversation context.
 
 ---
 
@@ -66,7 +66,7 @@ This compiles the release binary and copies the plugin bundle into `~/.gemini/co
 
 ## Setup & Configuration
 
-Once installed, open Antigravity and use the starter prompt **"Configure AGY Guardian provider and model"** (or type `/agy-guardian`), or create `~/.config/agy-guardian/config.toml` manually from [config.example.toml](./config.example.toml):
+Once installed, create `~/.config/agy-guardian/config.toml` from [config.example.toml](./config.example.toml) and restrict its permissions to `600`:
 
 ```bash
 mkdir -p ~/.config/agy-guardian

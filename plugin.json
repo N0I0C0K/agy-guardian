@@ -11,11 +11,6 @@
   "homepage": "https://github.com/N0I0C0K/agy-guardian",
   "repository": "https://github.com/N0I0C0K/agy-guardian",
   "logo": "assets/logo.svg",
-  "suggestedPrompts": [
-    "Configure AGY Guardian provider and model",
-    "Test how AGY Guardian evaluates a command",
-    "Review recent AGY Guardian audit logs and tune policy"
-  ],
   "license": "MIT",
   "keywords": [
     "security",
